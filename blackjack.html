@@ -695,21 +695,21 @@ function buildTable(){
   new THREE.CylinderGeometry(1,1,.55,96),
   woodMaterial,tableGroup,0,1.12,0
  );
- base.scale.set(5.5,1,3.85);
+ base.scale.set(5.2,1,3.4);
 
  // Decorative metallic rim.
  const rim=mesh(
   new THREE.CylinderGeometry(1,1,.12,96),
   trimMaterial,tableGroup,0,1.43,0
  );
- rim.scale.set(5.48,1,3.83);
+ rim.scale.set(5.18,1,3.38);
 
  // Felt surface.
  const felt=mesh(
   new THREE.CylinderGeometry(1,1,.12,96),
   feltMaterial,tableGroup,0,1.52,0
  );
- felt.scale.set(5.35,1,3.65);
+ felt.scale.set(5.05,1,3.25);
 
  // Centre logo ring.
  const logoRing=mesh(
@@ -992,7 +992,7 @@ function clearCards(){
  cardVisuals={dealer:[],players:[]};
 }
 
-function syncCardRow(row,cards,positions,hiddenIndex=-1){
+function syncCardRow(row,cards,positions,hiddenIndex=-1,rowRotation=0){
  while(row.length>cards.length){
   const removed=row.pop();
   cardAnimations=cardAnimations.filter(a=>a.object!==removed);
@@ -1015,6 +1015,7 @@ function syncCardRow(row,cards,positions,hiddenIndex=-1){
    setCardFace(row[index],card,hidden);
    moveCardTo(row[index],new THREE.Vector3(x,1.72,z));
   }
+  row[index].rotation.y=rowRotation;
  });
 }
 
@@ -1037,11 +1038,17 @@ function layoutCards(){
 
  players.forEach((p,i)=>{
   const [px,pz]=seats[i];
-  const positions=p.hand.map((c,j)=>[
-   px+(j-(p.hand.length-1)/2)*.85,
-   pz-1.05
-  ]);
-  syncCardRow(cardVisuals.players[i],p.hand,positions);
+  // Rotate each hand to follow the player's seat.
+  const seatAngle=Math.atan2(pz/4.25,px/5.8);
+  const rowRotation=seatAngle-Math.PI/2;
+  const positions=p.hand.map((c,j)=>{
+   const offset=(j-(p.hand.length-1)/2)*.85;
+   return [
+    px+Math.cos(rowRotation)*offset,
+    pz-Math.sin(rowRotation)*offset-1.05
+   ];
+  });
+  syncCardRow(cardVisuals.players[i],p.hand,positions,-1,rowRotation);
  });
 }
 
