@@ -504,6 +504,9 @@ let currentFelt='auto';
 let currentTrim='auto';
 let currentLight='normal';
 let cardAnimations=[];
+let characterActionAnimations=[];
+let cardVisuals={dealer:[],players:[]};
+let botRunId=0;
 let lastTime=0;
 
 /* ================================================
@@ -607,8 +610,11 @@ function clearGroup(group){
   child.traverse?.(o=>{
    if(o.geometry)o.geometry.dispose();
    if(o.material){
-    if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());
-    else o.material.dispose();
+    const materials=Array.isArray(o.material)?o.material:[o.material];
+    materials.forEach(m=>{
+     if(m.map)m.map.dispose();
+     m.dispose();
+    });
    }
   });
  }
@@ -774,16 +780,21 @@ function makeCharacter(name,x,z,color,isDealer=false){
  }
 
  // Arms.
+ const arms=[];
+ const hands=[];
  for(const side of [-1,1]){
   const arm=mesh(
    new THREE.CylinderGeometry(.13,.16,.95,10),
    clothes,group,side*.52,1.38,.05
   );
   arm.rotation.z=side*.35;
-  mesh(
+  arm.userData.baseZ=side*.35;
+  arms.push(arm);
+  const hand=mesh(
    new THREE.SphereGeometry(.15,10,10),
    skin,group,side*.68,.9,.05
   );
+  hands.push(hand);
  }
 
  // Legs.
@@ -813,9 +824,9 @@ function makeCharacter(name,x,z,color,isDealer=false){
   }),
   group,0,2.85,0
  );
- label.rotation.x=-.25;
+ label.position.y=2.9;
 
- group.userData={name,torso,skin};
+ group.userData={name,torso,skin,arms,hands,label,head:group.children[2]};
  characterGroup.add(group);
  return group;
 }
@@ -834,17 +845,10 @@ function rebuildCharacters(){
   )
  );
 
- const count=players.length;
- const positions=[
-  [-3.8,2.2],
-  [-2,3.35],
-  [0,3.75],
-  [2,3.35],
-  [3.8,2.2]
- ];
+ const positions=getSeatPositions(players.length);
 
  players.forEach((p,i)=>{
-  const [x,z]=positions[i]||[0,3.75];
+  const [x,z]=positions[i];
   const colors=[0x49647d,0x744c62,0x526a4a,0x806348,0x514a79];
   p.character=makeCharacter(p.name,x,z,colors[i%colors.length]);
   characterObjects.push(p.character);
@@ -908,35 +912,74 @@ function cardTexture(card,back=false){
  return texture;
 }
 
+function getSeatPositions(count){
+ const positions=[];
+ const start=Math.PI*.12;
+ const end=Math.PI*.88;
+ for(let i=0;i<count;i++){
+  const angle=count===1?Math.PI*.5:start+(end-start)*(i/(count-1));
+  positions.push([
+   Math.cos(angle)*4.85,
+   Math.sin(angle)*3.55
+  ]);
+ }
+ return positions;
+}
+
+function setCardFace(group,card,hidden=false){
+ if(group.userData.hidden===hidden)return;
+ const texture=cardTexture(card,hidden);
+ const material=group.userData.faceMaterial;
+ if(material.map)material.map.dispose();
+ material.map=texture;
+ material.needsUpdate=true;
+ group.userData.hidden=hidden;
+}
+
+function moveCardTo(group,target,duration=.28){
+ cardAnimations=cardAnimations.filter(a=>a.object!==group);
+ if(group.position.distanceTo(target)<.025)return;
+ cardAnimations.push({
+  object:group,
+  start:group.position.clone(),
+  target:target.clone(),
+  elapsed:0,
+  duration,
+  arc:0
+ });
+}
+
 function create3DCard(card,x,z,hidden=false){
  const group=new THREE.Group();
  const cardMaterial=mat(0xf6f2e8,.35);
 
- const body=mesh(
+ mesh(
   new THREE.BoxGeometry(.87,.065,1.22),
   cardMaterial,group,0,0,0
  );
 
  const faceTexture=cardTexture(card,hidden);
+ const faceMaterial=new THREE.MeshBasicMaterial({
+  map:faceTexture,side:THREE.DoubleSide
+ });
  const face=mesh(
   new THREE.PlaneGeometry(.83,1.18),
-  new THREE.MeshBasicMaterial({
-   map:faceTexture,side:THREE.DoubleSide
-  }),
-  group,0,.035,0
+  faceMaterial,group,0,.035,0
  );
  face.rotation.x=-Math.PI/2;
 
- group.position.set(x,1.72,z);
+ group.position.set(0,3.7,-4.4);
  group.rotation.y=(Math.random()-.5)*.12;
+ group.userData={hidden,faceMaterial,card};
  cardGroup.add(group);
 
- const target=new THREE.Vector3(x,1.72,z);
- group.position.set(x+(Math.random()-.5)*4,4,z-3);
-
  cardAnimations.push({
-  object:group,target,
-  elapsed:0,duration:.32
+  object:group,
+  start:group.position.clone(),
+  target:new THREE.Vector3(x,1.72,z),
+  elapsed:0,
+  duration:.62,
+  arc:.72
  });
  return group;
 }
@@ -944,33 +987,69 @@ function create3DCard(card,x,z,hidden=false){
 function clearCards(){
  clearGroup(cardGroup);
  cardAnimations=[];
+ cardVisuals={dealer:[],players:[]};
+}
+
+function syncCardRow(row,cards,positions,hiddenIndex=-1){
+ while(row.length>cards.length){
+  const removed=row.pop();
+  cardAnimations=cardAnimations.filter(a=>a.object!==removed);
+  cardGroup.remove(removed);
+  removed.traverse(o=>{
+   if(o.geometry)o.geometry.dispose();
+   if(o.material){
+    if(o.material.map)o.material.map.dispose();
+    o.material.dispose();
+   }
+  });
+ }
+
+ cards.forEach((card,index)=>{
+  const [x,z]=positions[index];
+  const hidden=index===hiddenIndex;
+  if(!row[index]){
+   row[index]=create3DCard(card,x,z,hidden);
+  }else{
+   setCardFace(row[index],card,hidden);
+   moveCardTo(row[index],new THREE.Vector3(x,1.72,z));
+  }
+ });
 }
 
 function layoutCards(){
- clearCards();
+ const dealerPositions=dealer.map((c,i)=>[
+  (i-(dealer.length-1)/2)*.95,
+  -1.35
+ ]);
+ syncCardRow(cardVisuals.dealer,dealer,dealerPositions,dealerHidden?1:-1);
 
- // Dealer cards.
- dealer.forEach((c,i)=>{
-  const x=(i-(dealer.length-1)/2)*.95;
-  create3DCard(c,x,-1.35,dealerHidden&&i===1);
- });
-
- // Player cards.
- players.forEach((p,i)=>{
-  const positions=[
-   [-3.8,2.2],
-   [-2,3.35],
-   [0,3.75],
-   [2,3.35],
-   [3.8,2.2]
-  ];
-  const [px,pz]=positions[i]||[0,3.75];
-
-  p.hand.forEach((c,j)=>{
-   const x=px+(j-(p.hand.length-1)/2)*.85;
-   const z=pz-1.1;
-   create3DCard(c,x,z);
+ const seats=getSeatPositions(players.length);
+ while(cardVisuals.players.length<players.length)cardVisuals.players.push([]);
+ while(cardVisuals.players.length>players.length){
+  const row=cardVisuals.players.pop();
+  row.forEach(card=>{
+   cardAnimations=cardAnimations.filter(a=>a.object!==card);
+   cardGroup.remove(card);
   });
+ }
+
+ players.forEach((p,i)=>{
+  const [px,pz]=seats[i];
+  const positions=p.hand.map((c,j)=>[
+   px+(j-(p.hand.length-1)/2)*.85,
+   pz-1.05
+  ]);
+  syncCardRow(cardVisuals.players[i],p.hand,positions);
+ });
+}
+
+function animateCharacterAction(character,type='thinking',duration=.75){
+ if(!character)return;
+ characterActionAnimations=characterActionAnimations.filter(a=>a.character!==character);
+ characterActionAnimations.push({
+  character,type,duration,elapsed:0,
+  baseY:character.position.y,
+  baseRotation:character.rotation.y
  });
 }
 
@@ -1069,6 +1148,8 @@ window.startGame=function(){
 ================================================ */
 
 function newRound(){
+ botRunId++;
+ clearCards();
  gameOver=false;
  dealerTurn=false;
  dealerHidden=true;
@@ -1092,8 +1173,8 @@ function newRound(){
    you.status='Blackjack!';
    you.active=false;
    setMessage('You have blackjack! The bots are playing.');
-   runBots();
-   finishRound();
+   updateEverything();
+   runBots().then(()=>finishRound());
    return;
   }
 
@@ -1101,35 +1182,90 @@ function newRound(){
   setMessage('Your turn. Your total is '+value(you.hand)+'.');
  }else{
   setMessage('The bots are playing...');
-  runBots();
-  dealerTurn=true;
-  setMessage('All players finished. You are the dealer. Hit or stand.');
+  updateEverything();
+  runBots().then(()=>{
+   if(gameOver)return;
+   dealerTurn=true;
+   setMessage('All players finished. You are the dealer. Hit or stand.');
+   updateEverything();
+  });
  }
 
  updateEverything();
 }
 
-function runBots(){
- players.forEach(p=>{
-  if(p.human)return;
-  if(p.status!=='Playing')return;
+function botDecisionDelay(p){
+ const total=value(p.hand);
+ const dealerUp=dealer.length?value([dealer[0]]):7;
+ let band=total<=11?0:total<=14?1:total<=16?2:3;
+ if(dealerUp>=9&&total>=12)band=Math.min(3,band+1);
+ const ranges=[
+  [1000,1900],
+  [1900,3300],
+  [3200,4700],
+  [4300,6000]
+ ];
+ const [min,max]=ranges[band];
+ return min+Math.random()*(max-min);
+}
 
-  p.active=true;
+function wait(ms){
+ return new Promise(resolve=>setTimeout(resolve,ms));
+}
 
-  // Basic AI: hit below 17, otherwise stand.
-  while(value(p.hand)<17){
-   p.hand.push(draw());
+async function runBots(){
+ const runId=++botRunId;
+
+ for(const p of players){
+  if(p.human||p.status!=='Playing')continue;
+
+  let finished=false;
+  while(!finished){
+   if(runId!==botRunId)return;
+   const shouldHit=value(p.hand)<17;
+   const delay=botDecisionDelay(p);
+
+   p.active=true;
+   p.status='Thinking…';
+   setMessage(p.name+' is considering their hand…');
+   animateCharacterAction(p.character,'thinking',Math.min(1.1,delay/1000));
+   updateEverything();
+
+   await wait(delay);
+   if(runId!==botRunId)return;
+
+   if(shouldHit){
+    p.hand.push(draw());
+    const total=value(p.hand);
+    animateCharacterAction(p.character,'hit',.85);
+    p.status=total>21?'Bust!':'Drawing a card…';
+    setMessage(p.name+' hits and draws a card.');
+    updateEverything();
+    await wait(850);
+    if(runId!==botRunId)return;
+
+    if(total>21){
+     p.status='Bust!';
+     p.active=false;
+     finished=true;
+    }
+   }else{
+    animateCharacterAction(p.character,'stand',.65);
+    p.status='Stood';
+    p.active=false;
+    setMessage(p.name+' stands on '+value(p.hand)+'.');
+    updateEverything();
+    await wait(450);
+    finished=true;
+   }
   }
 
-  const total=value(p.hand);
-  p.status=total>21?'Bust!':
-   isBlackjack(p.hand)?'Blackjack!':'Stood';
-
   p.active=false;
- });
-
- layoutCards();
- updatePlayerList();
+  if(value(p.hand)>21)p.status='Bust!';
+  else if(isBlackjack(p.hand))p.status='Blackjack!';
+  else p.status='Stood';
+  updateEverything();
+ }
 }
 
 /* ================================================
@@ -1141,6 +1277,7 @@ window.hit=function(){
 
  if(userRole==='dealer'&&dealerTurn){
   dealer.push(draw());
+  animateCharacterAction(characterObjects[0],'hit',.85);
 
   const total=value(dealer);
   if(total>21){
@@ -1159,20 +1296,19 @@ window.hit=function(){
   if(p.status!=='Playing')return;
 
   p.hand.push(draw());
+  animateCharacterAction(p.character,'hit',.85);
   const total=value(p.hand);
 
   if(total>21){
    p.status='Bust!';
    p.active=false;
-   setMessage('You bust! The other players finished.');
-   runBots();
-   finishRound();
+   setMessage('You bust! The other players are finishing their turns.');
+   runBots().then(()=>finishRound());
   }else if(total===21){
    p.status='21!';
    p.active=false;
-   setMessage('You reached 21! The bots are playing.');
-   runBots();
-   finishRound();
+   setMessage('You reached 21! The bots are finishing their turns.');
+   runBots().then(()=>finishRound());
   }else{
    setMessage('You have '+total+'. Hit or stand?');
   }
@@ -1196,9 +1332,10 @@ window.stand=function(){
 
   p.status='Stood';
   p.active=false;
-  setMessage('You stand on '+value(p.hand)+'.');
-  runBots();
-  finishRound();
+  animateCharacterAction(p.character,'stand',.65);
+  setMessage('You stand on '+value(p.hand)+'. The other players are taking their turns.');
+  updateEverything();
+  runBots().then(()=>finishRound());
  }
 };
 
@@ -1214,10 +1351,10 @@ window.doubleDown=function(){
 
  p.status=total>21?'Bust!':'Doubled — stood';
  p.active=false;
-
+ animateCharacterAction(p.character,'hit',.85);
  setMessage('Double down complete. Your final total is '+total+'.');
- runBots();
- finishRound();
+ updateEverything();
+ runBots().then(()=>finishRound());
 };
 
 /* ================================================
@@ -1234,11 +1371,13 @@ function finishRound(){
    (CONFIG.dealerHitsSoft17&&isSoft17(dealer))
   ){
    dealer.push(draw());
+   animateCharacterAction(characterObjects[0],'hit',.75);
   }
  }
 
  dealerHidden=false;
  dealerTurn=false;
+ layoutCards();
 
  const d=value(dealer);
  const dealerBust=d>21;
@@ -1461,29 +1600,58 @@ function animate(time=0){
  for(let i=cardAnimations.length-1;i>=0;i--){
   const a=cardAnimations[i];
   a.elapsed+=delta;
-
   const t=Math.min(a.elapsed/a.duration,1);
   const smooth=t*t*(3-2*t);
-
-  a.object.position.lerpVectors(
-   new THREE.Vector3(
-    a.target.x+(Math.random()-.5)*0,
-    4,
-    a.target.z-3
-   ),
-   a.target,
-   smooth
-  );
-
+  a.object.position.lerpVectors(a.start,a.target,smooth);
+  a.object.position.y+=Math.sin(Math.PI*t)*(a.arc||0);
   if(t>=1)cardAnimations.splice(i,1);
  }
 
- // Subtle character idle motion.
+ // Expressive decision gestures: lean, gesture, then settle naturally.
+ for(let i=characterActionAnimations.length-1;i>=0;i--){
+  const a=characterActionAnimations[i];
+  a.elapsed+=delta;
+  const t=Math.min(a.elapsed/a.duration,1);
+  const pulse=Math.sin(Math.PI*t);
+  const c=a.character;
+  const data=c.userData;
+
+  if(a.type==='thinking'){
+   c.rotation.y=a.baseRotation+Math.sin(t*Math.PI*2)*.055*pulse;
+   data.torso.rotation.x=-.08*pulse;
+   if(data.head)data.head.rotation.x=.12*pulse;
+  }else if(a.type==='hit'){
+   data.torso.rotation.x=-.2*pulse;
+   data.arms?.forEach((arm,index)=>{
+    arm.rotation.x=-.9*pulse;
+    arm.rotation.z=arm.userData.baseZ+(index===0?-.12:.12)*pulse;
+   });
+   c.position.y=a.baseY+.08*pulse;
+  }else if(a.type==='stand'){
+   data.torso.rotation.x=-.1*pulse;
+   data.arms?.forEach(arm=>{arm.rotation.x=.28*pulse;});
+  }
+
+  if(t>=1){
+   c.position.y=a.baseY;
+   c.rotation.y=a.baseRotation;
+   data.torso.rotation.x=0;
+   if(data.head)data.head.rotation.x=0;
+   data.arms?.forEach(arm=>{
+    arm.rotation.x=0;
+    arm.rotation.z=arm.userData.baseZ;
+   });
+   characterActionAnimations.splice(i,1);
+  }
+ }
+
+ // Subtle idle motion and camera-facing nameplates.
  for(let i=0;i<characterObjects.length;i++){
   const c=characterObjects[i];
   if(c&&c.children.length){
-   c.children[0].position.y=
+   c.userData.torso.position.y=
     1.25+Math.sin(time*.0015+i)*.018;
+   if(c.userData.label)c.userData.label.lookAt(camera.position);
   }
  }
 
