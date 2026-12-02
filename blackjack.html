@@ -914,15 +914,15 @@ function cardTexture(card,back=false){
 
 function getSeatPositions(count){
  const positions=[];
- // Keep every seat just beyond the table edge. The narrower arc
- // leaves the two end seats clearly on the left/right sides.
+ // Keep seats just outside the felt while bringing the outer seats
+ // closer to the table instead of enlarging the table itself.
  const start=Math.PI*.195;
  const end=Math.PI*.805;
  for(let i=0;i<count;i++){
   const angle=count===1?Math.PI*.5:start+(end-start)*(i/(count-1));
   positions.push([
-   Math.cos(angle)*6.25,
-   Math.sin(angle)*4.7
+   Math.cos(angle)*5.8,
+   Math.sin(angle)*4.25
   ]);
  }
  return positions;
