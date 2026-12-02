@@ -1024,7 +1024,9 @@ function layoutCards(){
   (i-(dealer.length-1)/2)*.95,
   -1.35
  ]);
- syncCardRow(cardVisuals.dealer,dealer,dealerPositions,dealerHidden?1:-1);
+ // Dealer sits at the far edge (negative Z), so the face's bottom
+ // edge must point toward them.
+ syncCardRow(cardVisuals.dealer,dealer,dealerPositions,dealerHidden?1:-1,Math.PI);
 
  const seats=getSeatPositions(players.length);
  while(cardVisuals.players.length<players.length)cardVisuals.players.push([]);
@@ -1038,9 +1040,9 @@ function layoutCards(){
 
  players.forEach((p,i)=>{
   const [px,pz]=seats[i];
-  // Rotate each hand to follow the player's seat.
-  const seatAngle=Math.atan2(pz/4.25,px/5.8);
-  const rowRotation=seatAngle-Math.PI/2;
+  // The face's bottom edge is local +Z after the face is laid flat.
+  // Aim that edge radially outward, directly toward this player.
+  const rowRotation=Math.atan2(px,pz);
   const positions=p.hand.map((c,j)=>{
    const offset=(j-(p.hand.length-1)/2)*.85;
    return [
