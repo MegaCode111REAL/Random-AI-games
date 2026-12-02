@@ -695,21 +695,21 @@ function buildTable(){
   new THREE.CylinderGeometry(1,1,.55,96),
   woodMaterial,tableGroup,0,1.12,0
  );
- base.scale.set(5.8,1,3.4);
+ base.scale.set(5.5,1,3.85);
 
  // Decorative metallic rim.
  const rim=mesh(
   new THREE.CylinderGeometry(1,1,.12,96),
   trimMaterial,tableGroup,0,1.43,0
  );
- rim.scale.set(5.78,1,3.38);
+ rim.scale.set(5.48,1,3.83);
 
  // Felt surface.
  const felt=mesh(
   new THREE.CylinderGeometry(1,1,.12,96),
   feltMaterial,tableGroup,0,1.52,0
  );
- felt.scale.set(5.65,1,3.25);
+ felt.scale.set(5.35,1,3.65);
 
  // Centre logo ring.
  const logoRing=mesh(
@@ -720,8 +720,8 @@ function buildTable(){
  logoRing.scale.set(1.5,1,0.7);
 
  // Table supports.
- for(const x of [-3.8,3.8]){
-  for(const z of [-1.8,1.8]){
+ for(const x of [-3.6,3.6]){
+  for(const z of [-2,2]){
    mesh(
     new THREE.CylinderGeometry(.32,.45,1.2,12),
     woodMaterial,tableGroup,x,.48,z
@@ -914,13 +914,15 @@ function cardTexture(card,back=false){
 
 function getSeatPositions(count){
  const positions=[];
- const start=Math.PI*.12;
- const end=Math.PI*.88;
+ // Keep every seat just beyond the table edge. The narrower arc
+ // leaves the two end seats clearly on the left/right sides.
+ const start=Math.PI*.195;
+ const end=Math.PI*.805;
  for(let i=0;i<count;i++){
   const angle=count===1?Math.PI*.5:start+(end-start)*(i/(count-1));
   positions.push([
-   Math.cos(angle)*4.85,
-   Math.sin(angle)*3.55
+   Math.cos(angle)*6.25,
+   Math.sin(angle)*4.7
   ]);
  }
  return positions;
