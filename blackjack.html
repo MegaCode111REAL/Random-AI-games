@@ -1,0 +1,1506 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackjack 21 — 3D Table</title>
+<style>
+:root {
+  --gold:#e8bd68;
+  --panel:#151c20ee;
+  --muted:#aebbbd;
+  --green:#176044;
+}
+*{box-sizing:border-box}
+body {
+  margin:0;
+  overflow:hidden;
+  background:#101713;
+  color:#f5f5ef;
+  font-family:system-ui,-apple-system,sans-serif;
+}
+canvas {display:block}
+button,select {font:inherit}
+button {
+  border:1px solid #ffffff25;
+  border-radius:9px;
+  padding:10px 17px;
+  background:#ffffff13;
+  color:white;
+  cursor:pointer;
+  transition:.15s;
+}
+button:hover:not(:disabled){background:#ffffff28;transform:translateY(-1px)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.primary {
+  background:var(--gold);
+  color:#19150e;
+  font-weight:800;
+  border:0;
+}
+.primary:hover:not(:disabled){background:#f4d18a}
+select,input {
+  background:#101619;
+  color:white;
+  border:1px solid #ffffff30;
+  border-radius:8px;
+  padding:10px;
+  width:100%;
+}
+label {
+  font-size:12px;
+  color:var(--muted);
+  display:block;
+  margin-bottom:6px;
+}
+h1,h2,h3,p{margin-top:0}
+#loading {
+  position:fixed;
+  inset:0;
+  background:#101713;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:100;
+  font-size:20px;
+  font-weight:800;
+  color:var(--gold);
+}
+#setup {
+  position:fixed;
+  inset:0;
+  z-index:10;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(#07100dcc,#07100dee);
+  padding:20px;
+  overflow:auto;
+}
+.setup-card {
+  width:min(480px,100%);
+  background:#17211e;
+  border:1px solid #ffffff20;
+  border-radius:18px;
+  padding:27px;
+  box-shadow:0 20px 80px #0009;
+}
+.setup-card h1{color:var(--gold);margin-bottom:5px}
+.setup-card p{color:var(--muted);font-size:13px}
+.field{margin:17px 0}
+.setup-card button{width:100%;margin-top:12px}
+#ui {display:none}
+.topbar {
+  position:fixed;
+  z-index:5;
+  top:12px;
+  left:12px;
+  right:12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  pointer-events:none;
+  gap:10px;
+}
+.topbar > *{pointer-events:auto}
+.logo {
+  background:#111b1be8;
+  border:1px solid #ffffff20;
+  border-radius:10px;
+  padding:11px 15px;
+  font-weight:900;
+  letter-spacing:2px;
+  box-shadow:0 5px 20px #0005;
+}
+.logo span{color:var(--gold)}
+.top-controls {
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.top-controls select{width:auto;max-width:175px}
+.panel {
+  position:fixed;
+  z-index:5;
+  background:var(--panel);
+  border:1px solid #ffffff24;
+  border-radius:12px;
+  padding:14px;
+  backdrop-filter:blur(14px);
+  box-shadow:0 8px 25px #0005;
+}
+#playersPanel {
+  top:68px;
+  left:12px;
+  width:210px;
+  max-height:55vh;
+  overflow:auto;
+}
+.panel-title {
+  font-size:11px;
+  color:var(--gold);
+  letter-spacing:2px;
+  font-weight:900;
+  margin-bottom:12px;
+}
+.player-entry {
+  border-top:1px solid #ffffff15;
+  padding:9px 0;
+}
+.player-entry:first-of-type{border-top:0}
+.player-name{font-weight:750;font-size:13px}
+.player-detail{font-size:11px;color:var(--muted);margin-top:3px}
+.player-entry.active{color:var(--gold)}
+#statusPanel {
+  position:fixed;
+  z-index:5;
+  top:68px;
+  right:12px;
+  width:min(290px,calc(100vw - 24px));
+  text-align:right;
+  pointer-events:none;
+}
+#status {
+  display:inline-block;
+  background:#111b1be8;
+  border:1px solid #ffffff25;
+  border-radius:12px;
+  padding:12px 15px;
+  font-size:13px;
+  font-weight:700;
+  box-shadow:0 5px 20px #0005;
+}
+#dealerScore {
+  display:block;
+  font-size:11px;
+  color:var(--muted);
+  margin-top:5px;
+}
+#bottom {
+  position:fixed;
+  z-index:5;
+  bottom:15px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  width:calc(100% - 20px);
+  pointer-events:none;
+}
+#bottom > *{pointer-events:auto}
+#message {
+  padding:10px 17px;
+  background:#111b1bed;
+  border:1px solid #ffffff25;
+  border-radius:10px;
+  font-size:13px;
+  font-weight:700;
+  text-align:center;
+  max-width:95%;
+}
+.actions {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.actions button{min-width:85px}
+#stats {
+  font-size:11px;
+  color:#c3cfca;
+  background:#111b1bd9;
+  padding:7px 12px;
+  border-radius:20px;
+}
+#cameraHint {
+  position:fixed;
+  bottom:15px;
+  right:15px;
+  color:#ffffff80;
+  font-size:10px;
+  z-index:3;
+  pointer-events:none;
+}
+#settingsPanel {
+  display:none;
+  top:65px;
+  right:12px;
+  width:220px;
+  z-index:8;
+}
+#settingsPanel button{width:100%;margin-top:8px}
+#settingsPanel .field{margin:10px 0}
+#resultOverlay {
+  position:fixed;
+  inset:0;
+  display:none;
+  z-index:9;
+  align-items:center;
+  justify-content:center;
+  pointer-events:none;
+}
+.result-card {
+  background:#111d19ee;
+  border:1px solid #e8bd6870;
+  border-radius:16px;
+  padding:25px;
+  text-align:center;
+  min-width:240px;
+  box-shadow:0 15px 50px #0008;
+}
+.result-card h2{color:var(--gold)}
+.result-card p{font-size:13px;color:var(--muted)}
+@media(max-width:650px){
+  .topbar{top:7px;left:7px;right:7px}
+  .logo{font-size:12px;padding:9px}
+  .top-controls select{max-width:115px;font-size:11px;padding:8px}
+  .top-controls button{padding:8px;font-size:11px}
+  #playersPanel{left:7px;top:58px;width:145px;padding:9px}
+  .player-name{font-size:11px}
+  .player-detail{font-size:10px}
+  #statusPanel{top:58px;right:7px}
+  #status{font-size:11px;padding:9px}
+  #bottom{bottom:10px}
+  .actions button{padding:10px 12px;min-width:72px;font-size:12px}
+  #cameraHint{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="loading">LOADING 3D TABLE...</div>
+
+<section id="setup">
+ <div class="setup-card">
+  <h1>BLACKJACK 21</h1>
+  <p>Configure your 3D blackjack table.</p>
+
+  <div class="field">
+   <label>YOUR ROLE</label>
+   <select id="role">
+    <option value="player">Player — play against dealer</option>
+    <option value="dealer">Dealer — play against bots</option>
+   </select>
+  </div>
+
+  <div class="field">
+   <label>NUMBER OF AI PLAYERS</label>
+   <select id="botCount">
+    <option value="1">1 player</option>
+    <option value="2" selected>2 players</option>
+    <option value="3">3 players</option>
+    <option value="4">4 players</option>
+    <option value="5">5 players</option>
+   </select>
+  </div>
+
+  <div class="field">
+   <label>ENVIRONMENT</label>
+   <select id="theme">
+    <option value="classic">Classic Casino</option>
+    <option value="arctic">Arctic Lounge</option>
+    <option value="sunset">Sunset Rooftop</option>
+    <option value="forest">Forest Lodge</option>
+    <option value="royal">Royal Casino</option>
+    <option value="midnight">Midnight Club</option>
+   </select>
+  </div>
+
+  <div class="field">
+   <label>TABLE FELT</label>
+   <select id="felt">
+    <option value="auto">Theme default</option>
+    <option value="green">Emerald green</option>
+    <option value="red">Burgundy red</option>
+    <option value="blue">Royal blue</option>
+    <option value="black">Black</option>
+    <option value="purple">Purple</option>
+   </select>
+  </div>
+
+  <button class="primary" id="startBtn" onclick="startGame()">ENTER TABLE →</button>
+  <p style="margin-top:15px;font-size:11px">Virtual scores only. No real-money wagering.</p>
+ </div>
+</section>
+
+<div id="ui">
+ <div class="topbar">
+  <div class="logo">BLACKJACK<span>21</span></div>
+  <div class="top-controls">
+   <select id="liveTheme" aria-label="Environment">
+    <option value="classic">Classic Casino</option>
+    <option value="arctic">Arctic Lounge</option>
+    <option value="sunset">Sunset Rooftop</option>
+    <option value="forest">Forest Lodge</option>
+    <option value="royal">Royal Casino</option>
+    <option value="midnight">Midnight Club</option>
+   </select>
+   <button onclick="toggleSettings()">⚙ Settings</button>
+  </div>
+ </div>
+
+ <div class="panel" id="playersPanel">
+  <div class="panel-title">TABLE PLAYERS</div>
+  <div id="playerList"></div>
+ </div>
+
+ <div id="statusPanel">
+  <div id="status">
+   <span id="turnText">Welcome</span>
+   <span id="dealerScore"></span>
+  </div>
+ </div>
+
+ <div class="panel" id="settingsPanel">
+  <div class="panel-title">TABLE SETTINGS</div>
+  <div class="field">
+   <label>TABLE FELT</label>
+   <select id="liveFelt" onchange="applyTheme()">
+    <option value="auto">Theme default</option>
+    <option value="green">Emerald green</option>
+    <option value="red">Burgundy red</option>
+    <option value="blue">Royal blue</option>
+    <option value="black">Black</option>
+    <option value="purple">Purple</option>
+   </select>
+  </div>
+  <div class="field">
+   <label>TABLE TRIM</label>
+   <select id="trimSelect" onchange="applyTheme()">
+    <option value="auto">Theme default</option>
+    <option value="gold">Gold</option>
+    <option value="silver">Silver</option>
+    <option value="dark">Dark wood</option>
+   </select>
+  </div>
+  <div class="field">
+   <label>LIGHTING</label>
+   <select id="lightSelect" onchange="applyTheme()">
+    <option value="normal">Normal</option>
+    <option value="bright">Bright</option>
+    <option value="dim">Dim</option>
+   </select>
+  </div>
+  <button onclick="toggleSettings()">CLOSE</button>
+ </div>
+
+ <div id="bottom">
+  <div id="message">Welcome to the table.</div>
+  <div class="actions">
+   <button class="primary" id="hitBtn" onclick="hit()">HIT</button>
+   <button id="standBtn" onclick="stand()">STAND</button>
+   <button id="doubleBtn" onclick="doubleDown()">DOUBLE</button>
+   <button class="primary" id="nextBtn" onclick="nextRound()" style="display:none">NEXT ROUND →</button>
+  </div>
+  <div id="stats">ROUND 1 · WINS 0 · LOSSES 0 · PUSHES 0</div>
+ </div>
+
+ <div id="cameraHint">DRAG TO ROTATE · SCROLL TO ZOOM</div>
+</div>
+
+<div id="resultOverlay">
+ <div class="result-card">
+  <h2 id="resultTitle">ROUND OVER</h2>
+  <p id="resultDescription"></p>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js';
+
+/* ================================================
+   CONFIGURATION
+================================================ */
+
+const CONFIG = {
+  dealerHitsSoft17:false,
+  maxBots:5,
+  startingScore:0,
+  cameraHeight:16
+};
+
+const THEMES = {
+ classic:{
+  background:0x151c20,floor:0x252a28,
+  felt:0x126043,trim:0x78502d,
+  light:0xffd8a0,ambient:0.8,
+  decoration:0x3b3027
+ },
+ arctic:{
+  background:0x172432,floor:0x263b4c,
+  felt:0x24566a,trim:0x9ebac9,
+  light:0xd8eeff,ambient:1.05,
+  decoration:0x8daebe
+ },
+ sunset:{
+  background:0x38202a,floor:0x56303a,
+  felt:0x773d4b,trim:0xd89a59,
+  light:0xffb276,ambient:0.85,
+  decoration:0x80464a
+ },
+ forest:{
+  background:0x15271d,floor:0x24362a,
+  felt:0x28563b,trim:0x69452a,
+  light:0xffd59c,ambient:0.75,
+  decoration:0x3b4935
+ },
+ royal:{
+  background:0x21172c,floor:0x35243e,
+  felt:0x30254e,trim:0xc4a45c,
+  light:0xffe3b0,ambient:0.8,
+  decoration:0x58406b
+ },
+ midnight:{
+  background:0x101525,floor:0x171d31,
+  felt:0x202e50,trim:0x9d8bca,
+  light:0x9ebcff,ambient:0.7,
+  decoration:0x293657
+ }
+};
+
+const FELTS={
+ green:0x126043,
+ red:0x713344,
+ blue:0x233f76,
+ black:0x25292c,
+ purple:0x49315f
+};
+
+const TRIMS={
+ gold:0xb08a4b,
+ silver:0x9cabb8,
+ dark:0x493222
+};
+
+const SUITS=['♠','♥','♦','♣'];
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const BOT_NAMES=['Alex','Charlie','Morgan','Sam','Jordan'];
+
+/* ================================================
+   GAME STATE
+================================================ */
+
+let scene,camera,renderer,controls;
+let tableGroup,cardGroup,characterGroup,environmentGroup;
+let deck=[],dealer=[],players=[];
+let userRole='player';
+let currentRound=1;
+let wins=0,losses=0,pushes=0;
+let gameOver=false,dealerTurn=false;
+let currentTheme='classic';
+let currentFelt='auto';
+let currentTrim='auto';
+let currentLight='normal';
+let cardAnimations=[];
+let lastTime=0;
+
+/* ================================================
+   THREE.JS INITIALISATION
+================================================ */
+
+function init3D(){
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x151c20);
+ scene.fog=new THREE.Fog(0x151c20,22,55);
+
+ camera=new THREE.PerspectiveCamera(
+  38,window.innerWidth/window.innerHeight,0.1,100
+ );
+ camera.position.set(0,16,5.8);
+
+ renderer=new THREE.WebGLRenderer({
+  antialias:true,
+  powerPreference:'high-performance'
+ });
+ renderer.setSize(window.innerWidth,window.innerHeight);
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.7));
+ renderer.shadowMap.enabled=true;
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1.15;
+ document.body.appendChild(renderer.domElement);
+
+ controls=new OrbitControls(camera,renderer.domElement);
+ controls.target.set(0,0.6,0);
+ controls.enableDamping=true;
+ controls.dampingFactor=0.07;
+ controls.enablePan=false;
+ controls.minDistance=9;
+ controls.maxDistance=28;
+ controls.minPolarAngle=0.12;
+ controls.maxPolarAngle=1.25;
+ controls.maxAzimuthAngle=Math.PI;
+ controls.minAzimuthAngle=-Math.PI;
+
+ scene.add(new THREE.HemisphereLight(0xffffff,0x394238,1.2));
+
+ const directional=new THREE.DirectionalLight(0xffe3bd,2.1);
+ directional.position.set(-5,12,7);
+ directional.castShadow=true;
+ directional.shadow.mapSize.set(1024,1024);
+ directional.shadow.camera.left=-12;
+ directional.shadow.camera.right=12;
+ directional.shadow.camera.top=12;
+ directional.shadow.camera.bottom=-12;
+ scene.add(directional);
+
+ const fill=new THREE.PointLight(0xffd7a0,55,25);
+ fill.position.set(0,7,-4);
+ scene.add(fill);
+
+ tableGroup=new THREE.Group();
+ cardGroup=new THREE.Group();
+ characterGroup=new THREE.Group();
+ environmentGroup=new THREE.Group();
+
+ scene.add(environmentGroup,tableGroup,cardGroup,characterGroup);
+
+ buildEnvironment();
+ buildTable();
+ applyTheme();
+
+ window.addEventListener('resize',resize);
+ animate();
+}
+
+function resize(){
+ camera.aspect=window.innerWidth/window.innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(window.innerWidth,window.innerHeight);
+}
+
+/* ================================================
+   MATERIAL AND GEOMETRY HELPERS
+================================================ */
+
+function mat(color,roughness=0.75,metalness=0){
+ return new THREE.MeshStandardMaterial({
+  color,roughness,metalness
+ });
+}
+
+function mesh(geometry,material,parent,x=0,y=0,z=0){
+ const m=new THREE.Mesh(geometry,material);
+ m.position.set(x,y,z);
+ m.castShadow=true;
+ m.receiveShadow=true;
+ parent.add(m);
+ return m;
+}
+
+function clearGroup(group){
+ while(group.children.length){
+  const child=group.children[0];
+  group.remove(child);
+  child.traverse?.(o=>{
+   if(o.geometry)o.geometry.dispose();
+   if(o.material){
+    if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());
+    else o.material.dispose();
+   }
+  });
+ }
+}
+
+/* ================================================
+   ENVIRONMENT
+================================================ */
+
+function buildEnvironment(){
+ clearGroup(environmentGroup);
+
+ const floor=mesh(
+  new THREE.PlaneGeometry(100,100),
+  mat(0x252a28),
+  environmentGroup,0,-0.35,0
+ );
+ floor.rotation.x=-Math.PI/2;
+
+ // Decorative floor rings.
+ for(let i=0;i<2;i++){
+  const ring=mesh(
+   new THREE.TorusGeometry(12+i*2,0.035,6,100),
+   mat(0xffffff,0.8,0.2),
+   environmentGroup,0,-0.33,0
+  );
+  ring.rotation.x=Math.PI/2;
+ }
+
+ // Background pillars around the table.
+ for(let i=0;i<6;i++){
+  const angle=(i/6)*Math.PI*2;
+  const x=Math.cos(angle)*11;
+  const z=Math.sin(angle)*8;
+  const pillar=mesh(
+   new THREE.CylinderGeometry(.38,.5,5,12),
+   mat(0x493c32),
+   environmentGroup,x,2.15,z
+  );
+  const cap=mesh(
+   new THREE.CylinderGeometry(.65,.65,.2,16),
+   mat(0xb08a4b,.4,.5),
+   environmentGroup,x,4.7,z
+  );
+  cap.castShadow=false;
+ }
+
+ // Ceiling lights.
+ for(let i=0;i<3;i++){
+  const lamp=mesh(
+   new THREE.SphereGeometry(.35,16,12),
+   new THREE.MeshStandardMaterial({
+    color:0xffe3ae,
+    emissive:0xffb65b,
+    emissiveIntensity:2
+   }),
+   environmentGroup,
+   (i-1)*5,5.7,-7
+  );
+ }
+}
+
+/* ================================================
+   TABLE
+================================================ */
+
+let feltMaterial,trimMaterial,woodMaterial;
+
+function buildTable(){
+ clearGroup(tableGroup);
+
+ woodMaterial=mat(0x593b26,.35);
+ trimMaterial=mat(0xb08a4b,.3,.65);
+ feltMaterial=mat(0x126043,.98);
+
+ // Main wooden table.
+ const base=mesh(
+  new THREE.CylinderGeometry(1,1,.55,96),
+  woodMaterial,tableGroup,0,1.12,0
+ );
+ base.scale.set(7.1,1,4.15);
+
+ // Decorative metallic rim.
+ const rim=mesh(
+  new THREE.CylinderGeometry(1,1,.12,96),
+  trimMaterial,tableGroup,0,1.43,0
+ );
+ rim.scale.set(7.08,1,4.13);
+
+ // Felt surface.
+ const felt=mesh(
+  new THREE.CylinderGeometry(1,1,.12,96),
+  feltMaterial,tableGroup,0,1.52,0
+ );
+ felt.scale.set(6.95,1,4);
+
+ // Centre logo ring.
+ const logoRing=mesh(
+  new THREE.TorusGeometry(1.15,.025,8,80),
+  trimMaterial,tableGroup,0,1.59,0
+ );
+ logoRing.rotation.x=Math.PI/2;
+ logoRing.scale.set(1.5,1,0.7);
+
+ // Table supports.
+ for(const x of [-4.6,4.6]){
+  for(const z of [-2.2,2.2]){
+   mesh(
+    new THREE.CylinderGeometry(.32,.45,1.2,12),
+    woodMaterial,tableGroup,x,.48,z
+   );
+  }
+ }
+
+ // Dealer/player boundary markings.
+ const line=mesh(
+  new THREE.TorusGeometry(4.7,.018,5,100),
+  mat(0xd6b77c,.7,.4),
+  tableGroup,0,1.595,0
+ );
+ line.rotation.x=Math.PI/2;
+ line.scale.set(1.25,0.7,1);
+}
+
+/* ================================================
+   MINIMAL 3D CHARACTERS
+================================================ */
+
+function makeCharacter(name,x,z,color,isDealer=false){
+ const group=new THREE.Group();
+ group.position.set(x,0,z);
+
+ const skin=mat(0xd5aa85);
+ const clothes=mat(color);
+ const dark=mat(0x20262a);
+ const accent=mat(0xb99b65);
+
+ // Body.
+ const torso=mesh(
+  new THREE.CylinderGeometry(.43,.52,1.15,12),
+  clothes,group,0,1.25,0
+ );
+
+ // Head.
+ mesh(
+  new THREE.SphereGeometry(.39,20,16),
+  skin,group,0,2.12,0
+ );
+
+ // Hair.
+ mesh(
+  new THREE.SphereGeometry(.405,16,12,0,Math.PI*2,0,Math.PI*.52),
+  dark,group,0,2.26,0
+ );
+
+ // Eyes, facing towards the table.
+ for(const side of [-1,1]){
+  mesh(
+   new THREE.SphereGeometry(.045,8,8),
+   dark,group,side*.14,2.12,.34
+  );
+ }
+
+ // Arms.
+ for(const side of [-1,1]){
+  const arm=mesh(
+   new THREE.CylinderGeometry(.13,.16,.95,10),
+   clothes,group,side*.52,1.38,.05
+  );
+  arm.rotation.z=side*.35;
+  mesh(
+   new THREE.SphereGeometry(.15,10,10),
+   skin,group,side*.68,.9,.05
+  );
+ }
+
+ // Legs.
+ for(const side of [-1,1]){
+  mesh(
+   new THREE.CylinderGeometry(.18,.2,.8,10),
+   dark,group,side*.23,.35,0
+  );
+ }
+
+ // Simple name marker.
+ const canvas=document.createElement('canvas');
+ canvas.width=256;canvas.height=64;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#111b1b';
+ ctx.fillRect(0,0,256,64);
+ ctx.fillStyle='#f2d59b';
+ ctx.font='bold 28px Arial';
+ ctx.textAlign='center';
+ ctx.fillText(name,128,42);
+
+ const texture=new THREE.CanvasTexture(canvas);
+ const label=mesh(
+  new THREE.PlaneGeometry(1.2,.3),
+  new THREE.MeshBasicMaterial({
+   map:texture,transparent:true,side:THREE.DoubleSide
+  }),
+  group,0,2.85,0
+ );
+ label.rotation.x=-.25;
+
+ group.userData={name,torso,skin};
+ characterGroup.add(group);
+ return group;
+}
+
+let characterObjects=[];
+
+function rebuildCharacters(){
+ clearGroup(characterGroup);
+ characterObjects=[];
+
+ // Dealer at the far side.
+ characterObjects.push(
+  makeCharacter(
+   userRole==='dealer'?'YOU':'DEALER',
+   0,-5.3,0x293f65,true
+  )
+ );
+
+ const count=players.length;
+ const positions=[
+  [-4.8,2.7],
+  [-2.5,4.1],
+  [0,4.6],
+  [2.5,4.1],
+  [4.8,2.7]
+ ];
+
+ players.forEach((p,i)=>{
+  const [x,z]=positions[i]||[0,4.6];
+  const colors=[0x49647d,0x744c62,0x526a4a,0x806348,0x514a79];
+  p.character=makeCharacter(p.name,x,z,colors[i%colors.length]);
+  characterObjects.push(p.character);
+ });
+}
+
+/* ================================================
+   CARD TEXTURES AND 3D CARDS
+================================================ */
+
+function cardTexture(card,back=false){
+ const canvas=document.createElement('canvas');
+ canvas.width=256;
+ canvas.height=360;
+ const ctx=canvas.getContext('2d');
+
+ ctx.fillStyle=back?'#183c72':'#fffdf6';
+ ctx.fillRect(0,0,256,360);
+
+ if(back){
+  ctx.strokeStyle='#e6d6ac';
+  ctx.lineWidth=10;
+  ctx.strokeRect(13,13,230,334);
+  ctx.strokeStyle='#a8c4ed';
+  ctx.lineWidth=4;
+  for(let i=0;i<8;i++){
+   ctx.strokeRect(30+i*8,30+i*8,196-i*16,300-i*16);
+  }
+  ctx.fillStyle='#e8d9b9';
+  ctx.font='bold 40px Georgia';
+  ctx.textAlign='center';
+  ctx.fillText('21',128,190);
+ }else{
+  const red=card.suit==='♥'||card.suit==='♦';
+  const color=red?'#c52e40':'#20252b';
+
+  ctx.fillStyle=color;
+  ctx.font='bold 55px Georgia';
+  ctx.textAlign='left';
+  ctx.fillText(card.rank,18,65);
+  ctx.font='45px Georgia';
+  ctx.fillText(card.suit,18,110);
+
+  ctx.font='125px Georgia';
+  ctx.textAlign='center';
+  ctx.fillText(card.suit,128,225);
+
+  ctx.save();
+  ctx.translate(256,360);
+  ctx.rotate(Math.PI);
+  ctx.font='bold 55px Georgia';
+  ctx.textAlign='left';
+  ctx.fillText(card.rank,18,65);
+  ctx.font='45px Georgia';
+  ctx.fillText(card.suit,18,110);
+  ctx.restore();
+ }
+
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ return texture;
+}
+
+function create3DCard(card,x,z,hidden=false){
+ const group=new THREE.Group();
+ const cardMaterial=mat(0xf6f2e8,.35);
+
+ const body=mesh(
+  new THREE.BoxGeometry(.87,.065,1.22),
+  cardMaterial,group,0,0,0
+ );
+
+ const faceTexture=cardTexture(card,hidden);
+ const face=mesh(
+  new THREE.PlaneGeometry(.83,1.18),
+  new THREE.MeshBasicMaterial({
+   map:faceTexture,side:THREE.DoubleSide
+  }),
+  group,0,.035,0
+ );
+ face.rotation.x=-Math.PI/2;
+
+ group.position.set(x,1.72,z);
+ group.rotation.y=(Math.random()-.5)*.12;
+ cardGroup.add(group);
+
+ const target=new THREE.Vector3(x,1.72,z);
+ group.position.set(x+(Math.random()-.5)*4,4,z-3);
+
+ cardAnimations.push({
+  object:group,target,
+  elapsed:0,duration:.32
+ });
+ return group;
+}
+
+function clearCards(){
+ clearGroup(cardGroup);
+ cardAnimations=[];
+}
+
+function layoutCards(){
+ clearCards();
+
+ // Dealer cards.
+ dealer.forEach((c,i)=>{
+  const x=(i-(dealer.length-1)/2)*.95;
+  create3DCard(c,x,-1.35,dealerHidden&&i===1);
+ });
+
+ // Player cards.
+ players.forEach((p,i)=>{
+  const positions=[
+   [-4.8,2.7],
+   [-2.5,4.1],
+   [0,4.6],
+   [2.5,4.1],
+   [4.8,2.7]
+  ];
+  const [px,pz]=positions[i]||[0,4.6];
+
+  p.hand.forEach((c,j)=>{
+   const x=px+(j-(p.hand.length-1)/2)*.85;
+   const z=pz-1.1;
+   create3DCard(c,x,z);
+  });
+ });
+}
+
+/* ================================================
+   DECK AND BLACKJACK RULES
+================================================ */
+
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [a[i],a[j]]=[a[j],a[i]];
+ }
+ return a;
+}
+
+function newDeck(){
+ deck=[];
+ for(const s of SUITS){
+  for(const r of RANKS)deck.push({suit:s,rank:r});
+ }
+ shuffle(deck);
+}
+
+function draw(){
+ if(deck.length===0)newDeck();
+ return deck.pop();
+}
+
+function value(hand){
+ let total=0,aces=0;
+ for(const c of hand){
+  if(c.rank==='A'){total+=11;aces++}
+  else if(['K','Q','J'].includes(c.rank))total+=10;
+  else total+=Number(c.rank);
+ }
+ while(total>21&&aces>0){total-=10;aces--}
+ return total;
+}
+
+function isBlackjack(hand){
+ return hand.length===2&&value(hand)===21;
+}
+
+function isSoft17(hand){
+ let total=0,aces=0;
+ for(const c of hand){
+  if(c.rank==='A'){total+=11;aces++}
+  else if(['K','Q','J'].includes(c.rank))total+=10;
+  else total+=Number(c.rank);
+ }
+ while(total>21&&aces>0){total-=10;aces--}
+ return total===17&&aces>0;
+}
+
+/* ================================================
+   START GAME
+================================================ */
+
+window.startGame=function(){
+ userRole=document.getElementById('role').value;
+ const count=Number(document.getElementById('botCount').value);
+
+ currentTheme=document.getElementById('theme').value;
+ currentFelt=document.getElementById('felt').value;
+
+ players=[];
+
+ if(userRole==='player'){
+  players.push({
+   name:'You',human:true,hand:[],
+   status:'Waiting',active:false,score:0
+  });
+ }
+
+ for(let i=0;i<count;i++){
+  players.push({
+   name:BOT_NAMES[i],human:false,
+   hand:[],status:'Waiting',active:false,score:0
+  });
+ }
+
+ document.getElementById('setup').style.display='none';
+ document.getElementById('ui').style.display='block';
+
+ document.getElementById('liveTheme').value=currentTheme;
+ document.getElementById('liveFelt').value=currentFelt;
+
+ init3D();
+ rebuildCharacters();
+ newDeck();
+ newRound();
+};
+
+/* ================================================
+   ROUND MANAGEMENT
+================================================ */
+
+function newRound(){
+ gameOver=false;
+ dealerTurn=false;
+ dealerHidden=true;
+ dealer=[];
+ players.forEach(p=>{
+  p.hand=[];
+  p.status='Playing';
+  p.active=false;
+ });
+
+ // Deal two cards to dealer and all players.
+ for(let i=0;i<2;i++){
+  dealer.push(draw());
+  players.forEach(p=>p.hand.push(draw()));
+ }
+
+ if(userRole==='player'){
+  const you=players[0];
+
+  if(isBlackjack(you.hand)){
+   you.status='Blackjack!';
+   you.active=false;
+   setMessage('You have blackjack! The bots are playing.');
+   runBots();
+   finishRound();
+   return;
+  }
+
+  you.active=true;
+  setMessage('Your turn. Your total is '+value(you.hand)+'.');
+ }else{
+  setMessage('The bots are playing...');
+  runBots();
+  dealerTurn=true;
+  setMessage('All players finished. You are the dealer. Hit or stand.');
+ }
+
+ updateEverything();
+}
+
+function runBots(){
+ players.forEach(p=>{
+  if(p.human)return;
+  if(p.status!=='Playing')return;
+
+  p.active=true;
+
+  // Basic AI: hit below 17, otherwise stand.
+  while(value(p.hand)<17){
+   p.hand.push(draw());
+  }
+
+  const total=value(p.hand);
+  p.status=total>21?'Bust!':
+   isBlackjack(p.hand)?'Blackjack!':'Stood';
+
+  p.active=false;
+ });
+
+ layoutCards();
+ updatePlayerList();
+}
+
+/* ================================================
+   PLAYER ACTIONS
+================================================ */
+
+window.hit=function(){
+ if(gameOver)return;
+
+ if(userRole==='dealer'&&dealerTurn){
+  dealer.push(draw());
+
+  const total=value(dealer);
+  if(total>21){
+   setMessage('You bust as dealer!');
+   finishRound();
+  }else{
+   setMessage('Dealer total: '+total+'. Hit again or stand.');
+  }
+
+  updateEverything();
+  return;
+ }
+
+ if(userRole==='player'){
+  const p=players[0];
+  if(p.status!=='Playing')return;
+
+  p.hand.push(draw());
+  const total=value(p.hand);
+
+  if(total>21){
+   p.status='Bust!';
+   p.active=false;
+   setMessage('You bust! The other players finished.');
+   runBots();
+   finishRound();
+  }else if(total===21){
+   p.status='21!';
+   p.active=false;
+   setMessage('You reached 21! The bots are playing.');
+   runBots();
+   finishRound();
+  }else{
+   setMessage('You have '+total+'. Hit or stand?');
+  }
+  updateEverything();
+ }
+};
+
+window.stand=function(){
+ if(gameOver)return;
+
+ if(userRole==='dealer'&&dealerTurn){
+  dealerTurn=false;
+  setMessage('Dealer stands on '+value(dealer)+'.');
+  finishRound();
+  return;
+ }
+
+ if(userRole==='player'){
+  const p=players[0];
+  if(p.status!=='Playing')return;
+
+  p.status='Stood';
+  p.active=false;
+  setMessage('You stand on '+value(p.hand)+'.');
+  runBots();
+  finishRound();
+ }
+};
+
+window.doubleDown=function(){
+ if(gameOver||userRole!=='player')return;
+
+ const p=players[0];
+ if(p.status!=='Playing'||p.hand.length!==2)return;
+
+ p.doubled=true;
+ p.hand.push(draw());
+ const total=value(p.hand);
+
+ p.status=total>21?'Bust!':'Doubled — stood';
+ p.active=false;
+
+ setMessage('Double down complete. Your final total is '+total+'.');
+ runBots();
+ finishRound();
+};
+
+/* ================================================
+   ROUND RESULTS
+================================================ */
+
+function finishRound(){
+ if(gameOver)return;
+
+ // Computer dealer plays in player mode.
+ if(userRole==='player'){
+  while(
+   value(dealer)<17 ||
+   (CONFIG.dealerHitsSoft17&&isSoft17(dealer))
+  ){
+   dealer.push(draw());
+  }
+ }
+
+ dealerHidden=false;
+ dealerTurn=false;
+
+ const d=value(dealer);
+ const dealerBust=d>21;
+ const dealerBJ=isBlackjack(dealer);
+
+ let results=[];
+ let userResults=[];
+
+ for(const p of players){
+  const total=value(p.hand);
+  const bj=isBlackjack(p.hand);
+  let result;
+
+  if(total>21)result='Lost';
+  else if(bj&&dealerBJ)result='Push';
+  else if(bj)result='Blackjack!';
+  else if(dealerBJ)result='Lost';
+  else if(dealerBust||total>d)result='Won';
+  else if(total<d)result='Lost';
+  else result='Push';
+
+  if(result==='Won'||result==='Blackjack!'){
+   p.score++;
+  }
+
+  p.status=result;
+  p.active=false;
+  results.push(p.name+': '+result);
+
+  if(p.human)userResults.push(result);
+ }
+
+ if(userRole==='player'){
+  const result=userResults[0]||'Lost';
+  if(result==='Won'||result==='Blackjack!')wins++;
+  else if(result==='Lost')losses++;
+  else pushes++;
+ }else{
+  const won=players.filter(p=>p.status==='Lost').length;
+  const lost=players.filter(p=>p.status==='Won'||p.status==='Blackjack!').length;
+
+  if(won===players.length)wins++;
+  else if(lost===players.length)losses++;
+  else pushes++;
+ }
+
+ gameOver=true;
+ dealerHidden=false;
+ dealerTurn=false;
+
+ updateEverything();
+
+ const dealerText=dealerBust?
+  'Dealer busts!':
+  'Dealer finishes with '+d+'.';
+
+ setMessage(dealerText+' '+results.join(' · '));
+
+ document.getElementById('resultTitle').textContent=
+  userRole==='dealer'?'DEALER ROUND COMPLETE':
+  userResults[0]||'ROUND COMPLETE';
+
+ document.getElementById('resultDescription').textContent=
+  dealerText+' '+results.join(' | ');
+
+ document.getElementById('resultOverlay').style.display='flex';
+}
+
+/* ================================================
+   NEXT ROUND
+================================================ */
+
+window.nextRound=function(){
+ if(!gameOver)return;
+
+ currentRound++;
+ document.getElementById('resultOverlay').style.display='none';
+
+ // Reset double-down marker.
+ players.forEach(p=>p.doubled=false);
+
+ newRound();
+};
+
+/* ================================================
+   UI
+================================================ */
+
+function setMessage(text){
+ document.getElementById('message').textContent=text;
+}
+
+function updatePlayerList(){
+ document.getElementById('playerList').innerHTML=
+  `<div class="player-entry">
+   <div class="player-name">${userRole==='dealer'?'YOU — DEALER':'COMPUTER DEALER'}</div>
+   <div class="player-detail">${dealer.length?(
+    dealerHidden?'Showing '+value([dealer[0]]):
+    'Total '+value(dealer)
+   ):'Waiting'}</div>
+  </div>`+
+  players.map(p=>`
+   <div class="player-entry ${p.active?'active':''}">
+    <div class="player-name">${p.name}${p.human?' (YOU)':''}</div>
+    <div class="player-detail">
+     ${p.hand.length?value(p.hand)+' points':'Waiting'} · ${p.status}
+    </div>
+    <div class="player-detail">Round wins: ${p.score}</div>
+   </div>
+  `).join('');
+}
+
+function updateControls(){
+ const playerTurn=userRole==='player'&&
+  !gameOver&&players[0].status==='Playing';
+
+ const humanDealer=userRole==='dealer'&&
+  dealerTurn&&!gameOver;
+
+ const canAct=playerTurn||humanDealer;
+
+ document.getElementById('hitBtn').style.display=canAct?'':'none';
+ document.getElementById('standBtn').style.display=canAct?'':'none';
+
+ document.getElementById('doubleBtn').style.display=
+  playerTurn&&players[0].hand.length===2?'':'none';
+
+ document.getElementById('doubleBtn').disabled=
+  !(playerTurn&&players[0].hand.length===2);
+
+ document.getElementById('hitBtn').disabled=!canAct;
+ document.getElementById('standBtn').disabled=!canAct;
+
+ document.getElementById('nextBtn').style.display=
+  gameOver?'':'none';
+}
+
+function updateEverything(){
+ layoutCards();
+ updatePlayerList();
+ updateControls();
+
+ document.getElementById('turnText').textContent=
+  gameOver?'ROUND COMPLETE':
+  dealerTurn?'YOUR TURN — DEALER':
+  userRole==='player'&&players[0].status==='Playing'?
+   'YOUR TURN':'PLAYING';
+
+ document.getElementById('dealerScore').textContent=
+  dealerHidden?
+   'Dealer showing '+value([dealer[0]]):
+   'Dealer total: '+value(dealer);
+
+ document.getElementById('stats').textContent=
+  'ROUND '+currentRound+
+  ' · WINS '+wins+
+  ' · LOSSES '+losses+
+  ' · PUSHES '+pushes;
+}
+
+/* ================================================
+   THEMES AND CUSTOMISATION
+================================================ */
+
+window.toggleSettings=function(){
+ const panel=document.getElementById('settingsPanel');
+ panel.style.display=panel.style.display==='block'?'none':'block';
+};
+
+document.getElementById('liveTheme').addEventListener('change',e=>{
+ currentTheme=e.target.value;
+ applyTheme();
+});
+
+window.applyTheme=function(){
+ currentTheme=document.getElementById('liveTheme').value;
+ currentFelt=document.getElementById('liveFelt').value;
+ currentTrim=document.getElementById('trimSelect').value;
+ currentLight=document.getElementById('lightSelect').value;
+
+ const t=THEMES[currentTheme]||THEMES.classic;
+
+ scene.background=new THREE.Color(t.background);
+ scene.fog.color.set(t.background);
+
+ const floor=environmentGroup.children[0];
+ if(floor)floor.material.color.set(t.floor);
+
+ let feltColor=currentFelt==='auto'?t.felt:FELTS[currentFelt];
+ let trimColor=currentTrim==='auto'?t.trim:TRIMS[currentTrim];
+
+ feltMaterial.color.set(feltColor);
+ trimMaterial.color.set(trimColor);
+ woodMaterial.color.set(t.decoration);
+
+ const intensity=
+  currentLight==='bright'?1.5:
+  currentLight==='dim'?.55:1;
+
+ scene.traverse(o=>{
+  if(o.isHemisphereLight)o.intensity=1.2*t.ambient*intensity;
+  if(o.isDirectionalLight)o.intensity=2.1*intensity;
+ });
+
+ renderer.toneMappingExposure=
+  currentLight==='bright'?1.4:
+  currentLight==='dim'?.8:1.15;
+};
+
+/* ================================================
+   ANIMATION
+================================================ */
+
+function animate(time=0){
+ requestAnimationFrame(animate);
+
+ const delta=Math.min((time-lastTime)/1000,.05);
+ lastTime=time;
+
+ for(let i=cardAnimations.length-1;i>=0;i--){
+  const a=cardAnimations[i];
+  a.elapsed+=delta;
+
+  const t=Math.min(a.elapsed/a.duration,1);
+  const smooth=t*t*(3-2*t);
+
+  a.object.position.lerpVectors(
+   new THREE.Vector3(
+    a.target.x+(Math.random()-.5)*0,
+    4,
+    a.target.z-3
+   ),
+   a.target,
+   smooth
+  );
+
+  if(t>=1)cardAnimations.splice(i,1);
+ }
+
+ // Subtle character idle motion.
+ for(let i=0;i<characterObjects.length;i++){
+  const c=characterObjects[i];
+  if(c&&c.children.length){
+   c.children[0].position.y=
+    1.25+Math.sin(time*.0015+i)*.018;
+  }
+ }
+
+ controls.update();
+ renderer.render(scene,camera);
+}
+
+/* ================================================
+   STARTUP AND ERROR HANDLING
+================================================ */
+
+try{
+ // Three.js initialisation happens after ENTER TABLE.
+ // The loading screen disappears once the 3D scene is ready.
+ document.getElementById('loading').style.display='none';
+}catch(error){
+ document.getElementById('loading').textContent=
+  'Unable to initialise the 3D scene.';
+ console.error(error);
+}
+
+window.addEventListener('error',e=>{
+ console.error('Game error:',e.message);
+});
+
+</script>
+<script src="//cdn.jsdelivr.net/npm/eruda"></script>
+</body>
+</html>
