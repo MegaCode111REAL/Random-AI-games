@@ -48,6 +48,11 @@ select,input {
   padding:10px;
   width:100%;
 }
+input[type="range"] {
+  padding:0;
+  accent-color:var(--gold);
+  cursor:pointer;
+}
 label {
   font-size:12px;
   color:var(--muted);
@@ -339,6 +344,7 @@ h1,h2,h3,p{margin-top:0}
     <option value="midnight">Midnight Club</option>
    </select>
    <button onclick="toggleSettings()">⚙ Settings</button>
+   <button onclick="backToMenu()">← Main Menu</button>
   </div>
  </div>
 
@@ -383,6 +389,11 @@ h1,h2,h3,p{margin-top:0}
     <option value="bright">Bright</option>
     <option value="dim">Dim</option>
    </select>
+  </div>
+  <div class="field">
+   <label for="decisionDelay">BOT DECISION DELAY <span id="decisionDelayValue">×1.00</span></label>
+   <input id="decisionDelay" type="range" min="0" max="1" step="0.05" value="1">
+   <div class="player-detail">0 = instant · 1 = full thinking time</div>
   </div>
   <button onclick="toggleSettings()">CLOSE</button>
  </div>
@@ -508,12 +519,15 @@ let characterActionAnimations=[];
 let cardVisuals={dealer:[],players:[]};
 let botRunId=0;
 let lastTime=0;
+let decisionDelayMultiplier=1;
+let animationRunning=false;
 
 /* ================================================
    THREE.JS INITIALISATION
 ================================================ */
 
 function init3D(){
+ animationRunning=true;
  scene=new THREE.Scene();
  scene.background=new THREE.Color(0x151c20);
  scene.fog=new THREE.Fog(0x151c20,22,55);
@@ -746,7 +760,7 @@ function buildTable(){
    MINIMAL 3D CHARACTERS
 ================================================ */
 
-function makeCharacter(name,x,z,color,isDealer=false){
+function makeCharacter(name,x,z,color,isDealer=false,score=0){
  const group=new THREE.Group();
  group.position.set(x,0,z);
  group.rotation.y=Math.atan2(-x,-z);
@@ -808,33 +822,60 @@ function makeCharacter(name,x,z,color,isDealer=false){
   );
  }
 
- // Simple name marker.
- const canvas=document.createElement('canvas');
- canvas.width=256;canvas.height=64;
- const ctx=canvas.getContext('2d');
- ctx.fillStyle='#111b1b';
- ctx.fillRect(0,0,256,64);
- ctx.fillStyle='#f2d59b';
- ctx.font='bold 28px Arial';
- ctx.textAlign='center';
- ctx.fillText(name,128,42);
-
- const texture=new THREE.CanvasTexture(canvas);
+ // Nameplate with the player's round-win score underneath.
  const label=mesh(
-  new THREE.PlaneGeometry(1.2,.3),
+  new THREE.PlaneGeometry(1.45,.56),
   new THREE.MeshBasicMaterial({
-   map:texture,transparent:true,side:THREE.DoubleSide
+   transparent:true,side:THREE.DoubleSide
   }),
-  group,0,2.85,0
+  group,0,2.92,0
  );
- label.position.y=2.9;
 
  group.userData={name,torso,skin,arms,hands,label,head};
+ updateCharacterLabel(group,name,isDealer?null:score);
  characterGroup.add(group);
  return group;
 }
 
 let characterObjects=[];
+
+function updateCharacterLabel(character,name,score){
+ if(!character?.userData?.label)return;
+ const scoreText=score===null?'':'SCORE '+score;
+ const rendered=name+'|'+scoreText;
+ const label=character.userData.label;
+ if(label.userData.renderedText===rendered)return;
+
+ const canvas=document.createElement('canvas');
+ canvas.width=320;
+ canvas.height=112;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#111b1bf2';
+ ctx.fillRect(0,0,320,112);
+ ctx.strokeStyle='#e8bd6870';
+ ctx.lineWidth=3;
+ ctx.strokeRect(2,2,316,108);
+
+ ctx.textAlign='center';
+ ctx.textBaseline='middle';
+ ctx.fillStyle='#f2d59b';
+ ctx.font='bold 31px Arial';
+ ctx.fillText(name,160,34,300);
+
+ if(scoreText){
+  ctx.fillStyle='#c6d0ca';
+  ctx.font='bold 23px Arial';
+  ctx.fillText(scoreText,160,80,300);
+ }
+
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ const material=label.material;
+ if(material.map)material.map.dispose();
+ material.map=texture;
+ material.needsUpdate=true;
+ label.userData.renderedText=rendered;
+}
 
 function rebuildCharacters(){
  clearGroup(characterGroup);
@@ -853,7 +894,7 @@ function rebuildCharacters(){
  players.forEach((p,i)=>{
   const [x,z]=positions[i];
   const colors=[0x49647d,0x744c62,0x526a4a,0x806348,0x514a79];
-  p.character=makeCharacter(p.name,x,z,colors[i%colors.length]);
+  p.character=makeCharacter(p.name,x,z,colors[i%colors.length],false,p.score);
   characterObjects.push(p.character);
  });
 }
@@ -1025,7 +1066,7 @@ function syncCardRow(row,cards,positions,hiddenIndex=-1,rowRotation=0){
 function layoutCards(){
  const dealerPositions=dealer.map((c,i)=>[
   (i-(dealer.length-1)/2)*.95,
-  -1.35
+  -2.15
  ]);
  // Dealer sits at the far edge (negative Z), so the face's bottom
  // edge must point toward them.
@@ -1129,6 +1170,10 @@ function isSoft17(hand){
 ================================================ */
 
 window.startGame=function(){
+ currentRound=1;
+ wins=0;
+ losses=0;
+ pushes=0;
  userRole=document.getElementById('role').value;
  const count=Number(document.getElementById('botCount').value);
 
@@ -1226,7 +1271,7 @@ function botDecisionDelay(p){
   [4300,6000]
  ];
  const [min,max]=ranges[band];
- return min+Math.random()*(max-min);
+ return Math.round((min+Math.random()*(max-min))*decisionDelayMultiplier);
 }
 
 function wait(ms){
@@ -1261,7 +1306,7 @@ async function runBots(){
     p.status=total>21?'Bust!':'Drawing a card…';
     setMessage(p.name+' hits and draws a card.');
     updateEverything();
-    await wait(850);
+    await wait(Math.round(850*decisionDelayMultiplier));
     if(runId!==botRunId)return;
 
     if(total>21){
@@ -1275,7 +1320,7 @@ async function runBots(){
     p.active=false;
     setMessage(p.name+' stands on '+value(p.hand)+'.');
     updateEverything();
-    await wait(450);
+    await wait(Math.round(450*decisionDelayMultiplier));
     finished=true;
    }
   }
@@ -1537,6 +1582,7 @@ function updateControls(){
 
 function updateEverything(){
  layoutCards();
+ players.forEach(p=>updateCharacterLabel(p.character,p.name,p.score));
  updatePlayerList();
  updateControls();
 
@@ -1565,6 +1611,59 @@ function updateEverything(){
 window.toggleSettings=function(){
  const panel=document.getElementById('settingsPanel');
  panel.style.display=panel.style.display==='block'?'none':'block';
+};
+
+const decisionDelayInput=document.getElementById('decisionDelay');
+const decisionDelayValue=document.getElementById('decisionDelayValue');
+decisionDelayInput.addEventListener('input',()=>{
+ decisionDelayMultiplier=Number(decisionDelayInput.value);
+ decisionDelayValue.textContent='×'+decisionDelayMultiplier.toFixed(2);
+});
+
+window.backToMenu=function(){
+ // Invalidate any bot sequence that is currently waiting.
+ botRunId++;
+ animationRunning=false;
+
+ if(controls){
+  controls.dispose();
+  controls=null;
+ }
+ if(renderer){
+  const canvas=renderer.domElement;
+  renderer.dispose();
+  if(renderer.forceContextLoss)renderer.forceContextLoss();
+  canvas.remove();
+  renderer=null;
+ }
+
+ [environmentGroup,tableGroup,cardGroup,characterGroup].forEach(group=>{
+  if(group)clearGroup(group);
+ });
+
+ scene=null;
+ camera=null;
+ tableGroup=null;
+ cardGroup=null;
+ characterGroup=null;
+ environmentGroup=null;
+ characterObjects=[];
+ cardAnimations=[];
+ characterActionAnimations=[];
+ cardVisuals={dealer:[],players:[]};
+ deck=[];
+ dealer=[];
+ players=[];
+
+ currentRound=1;
+ wins=0;
+ losses=0;
+ pushes=0;
+
+ document.getElementById('resultOverlay').style.display='none';
+ document.getElementById('settingsPanel').style.display='none';
+ document.getElementById('ui').style.display='none';
+ document.getElementById('setup').style.display='flex';
 };
 
 document.getElementById('liveTheme').addEventListener('change',e=>{
@@ -1612,6 +1711,7 @@ window.applyTheme=function(){
 ================================================ */
 
 function animate(time=0){
+ if(!animationRunning)return;
  requestAnimationFrame(animate);
 
  const delta=Math.min((time-lastTime)/1000,.05);
