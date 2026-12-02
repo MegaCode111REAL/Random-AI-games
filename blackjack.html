@@ -760,7 +760,7 @@ function makeCharacter(name,x,z,color,isDealer=false){
  );
 
  // Head.
- mesh(
+ const head=mesh(
   new THREE.SphereGeometry(.39,20,16),
   skin,group,0,2.12,0
  );
@@ -826,7 +826,7 @@ function makeCharacter(name,x,z,color,isDealer=false){
  );
  label.position.y=2.9;
 
- group.userData={name,torso,skin,arms,hands,label,head:group.children[2]};
+ group.userData={name,torso,skin,arms,hands,label,head};
  characterGroup.add(group);
  return group;
 }
