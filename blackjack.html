@@ -760,7 +760,7 @@ function buildTable(){
    MINIMAL 3D CHARACTERS
 ================================================ */
 
-function makeCharacter(name,x,z,color,isDealer=false,score=0){
+function makeCharacter(name,x,z,color,isDealer=false,handValue=0){
  const group=new THREE.Group();
  group.position.set(x,0,z);
  group.rotation.y=Math.atan2(-x,-z);
@@ -822,7 +822,7 @@ function makeCharacter(name,x,z,color,isDealer=false,score=0){
   );
  }
 
- // Nameplate with the player's round-win score underneath.
+ // Nameplate with the player's current blackjack hand value underneath.
  const label=mesh(
   new THREE.PlaneGeometry(1.45,.56),
   new THREE.MeshBasicMaterial({
@@ -832,16 +832,16 @@ function makeCharacter(name,x,z,color,isDealer=false,score=0){
  );
 
  group.userData={name,torso,skin,arms,hands,label,head};
- updateCharacterLabel(group,name,isDealer?null:score);
+ updateCharacterLabel(group,name,isDealer?null:handValue);
  characterGroup.add(group);
  return group;
 }
 
 let characterObjects=[];
 
-function updateCharacterLabel(character,name,score){
+function updateCharacterLabel(character,name,handValue){
  if(!character?.userData?.label)return;
- const scoreText=score===null?'':'SCORE '+score;
+ const scoreText=handValue===null?'':'POINTS '+handValue;
  const rendered=name+'|'+scoreText;
  const label=character.userData.label;
  if(label.userData.renderedText===rendered)return;
@@ -894,7 +894,7 @@ function rebuildCharacters(){
  players.forEach((p,i)=>{
   const [x,z]=positions[i];
   const colors=[0x49647d,0x744c62,0x526a4a,0x806348,0x514a79];
-  p.character=makeCharacter(p.name,x,z,colors[i%colors.length],false,p.score);
+  p.character=makeCharacter(p.name,x,z,colors[i%colors.length],false,p.hand.length?value(p.hand):0);
   characterObjects.push(p.character);
  });
 }
@@ -1582,7 +1582,7 @@ function updateControls(){
 
 function updateEverything(){
  layoutCards();
- players.forEach(p=>updateCharacterLabel(p.character,p.name,p.score));
+ players.forEach(p=>updateCharacterLabel(p.character,p.name,value(p.hand)));
  updatePlayerList();
  updateControls();
 
