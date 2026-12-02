@@ -409,8 +409,36 @@ h1,h2,h3,p{margin-top:0}
 </div>
 
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
-import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js';
+let THREE;
+let OrbitControls;
+
+try {
+  THREE = await import(
+    'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js'
+  );
+
+  ({ OrbitControls } = await import(
+    'https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js'
+  ));
+
+  document.getElementById('loading').style.display = 'none';
+
+} catch (error) {
+  console.error('Three.js loading failed:', error);
+
+  document.getElementById('loading').innerHTML = `
+    <div style="max-width:400px;padding:25px;text-align:center">
+      <h2 style="color:#e8bd68">3D ENGINE FAILED</h2>
+      <p style="font-size:14px;color:#bbb">
+        Could not load Three.js. Check your internet connection
+        or whether your browser is blocking the CDN.
+      </p>
+      <pre style="font-size:11px;color:#ff9999;white-space:pre-wrap">${String(error.message)}</pre>
+      <button onclick="location.reload()">RETRY</button>
+    </div>
+  `;
+  throw error;
+}
 
 /* ================================================
    CONFIGURATION
