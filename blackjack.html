@@ -1046,11 +1046,17 @@ function layoutCards(){
   // The face's bottom edge is local +Z after the face is laid flat.
   // Aim that edge radially outward, directly toward this player.
   const rowRotation=Math.atan2(px,pz);
+  // Place the middle of the hand inward from the player's actual
+  // current seat position, following the ellipse instead of shifting
+  // every hand along the global Z axis.
+  const inwardDistance=1.05;
+  const handCenterX=px-Math.sin(rowRotation)*inwardDistance;
+  const handCenterZ=pz-Math.cos(rowRotation)*inwardDistance;
   const positions=p.hand.map((c,j)=>{
    const offset=(j-(p.hand.length-1)/2)*.85;
    return [
-    px+Math.cos(rowRotation)*offset,
-    pz-Math.sin(rowRotation)*offset-1.05
+    handCenterX+Math.cos(rowRotation)*offset,
+    handCenterZ-Math.sin(rowRotation)*offset
    ];
   });
   syncCardRow(cardVisuals.players[i],p.hand,positions,-1,rowRotation);
